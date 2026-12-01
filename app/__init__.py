@@ -7,7 +7,7 @@ import os
 from datetime import datetime
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -66,6 +66,9 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
         except (TypeError, ValueError):
             return None
         if user is None or not user.active:
+            return None
+        # Sessions carry the account's current session token; a password change or reset rotates it.
+        if not user.session_token or session.get("auth_token") != user.session_token:
             return None
         return user
 
@@ -309,7 +312,7 @@ def _register_cli(app: Flask) -> None:
         """Set a new password for a staff account. Two-step verification is left as it is."""
         from app.models.user import User
         from app.services import audit
-        from app.services.security import password_problems
+        from app.services.security import new_session_token, password_problems
 
         user = User.query.filter_by(email=email.strip().lower()).first()
         if user is None or not user.is_staff:
@@ -320,6 +323,7 @@ def _register_cli(app: Flask) -> None:
         if problems:
             raise click.ClickException("Weak password: " + ", ".join(problems))
         user.set_password(password)
+        user.session_token = new_session_token()  # signs out every existing session
         user.must_change_password = require_change
         user.failed_logins = 0
         user.locked_until = None

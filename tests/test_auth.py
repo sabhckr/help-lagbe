@@ -1,3 +1,4 @@
+import pytest
 import pyotp
 
 from app import db
@@ -184,3 +185,47 @@ def test_scheme_without_host_is_not_a_safe_redirect(client):
     assert r.status_code == 302 and "evil.example" not in r.headers["Location"]
     # Paths on this site still work.
     assert client.get("/lang/en", query_string={"next": "/stories"}).headers["Location"] == "/stories"
+
+
+
+@pytest.fixture
+def server_app(tmp_path):
+    """An app with no application context held open by the test, so each request gets a fresh `g`
+    and reloads the user, as on a real server (the shared `app` fixture caches the user in `g`)."""
+    from app import create_app
+    from app.seed import seed_demo
+
+    application = create_app("testing", {"EVIDENCE_DIR": str(tmp_path / "evidence")})
+    with application.app_context():
+        seed_demo()
+    return application
+
+
+def test_password_change_signs_out_other_sessions(server_app):
+    """Regression: a session taken before a password change kept working afterwards."""
+    old, current = server_app.test_client(), server_app.test_client()
+    for client in (old, current):
+        with server_app.app_context():  # one context per sign-in, so the two never share `g`
+            login(client, "reporter")
+    assert old.get("/my-reports").status_code == 200
+    new = "a-brand-new-passphrase-9431"
+    r = current.post("/auth/password", data={"current": DEMO_PASSWORD, "password": new, "password2": new})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/my-reports")
+    with server_app.app_context():
+        assert user_by_role("reporter").check_password(new)
+    assert old.get("/my-reports").status_code == 302  # back to sign-in
+    assert current.get("/my-reports").status_code == 200  # the session that changed it stays
+
+
+def test_cli_password_reset_signs_out_existing_sessions(server_app):
+    """Regression: after `flask reset-password` a session from before the reset stayed signed in."""
+    held = server_app.test_client()
+    with server_app.app_context():
+        login(held, "admin")
+        email = user_by_role("admin").email
+    assert held.get("/workspace/").status_code == 200
+    result = server_app.test_cli_runner().invoke(
+        args=["reset-password", "--email", email, "--reason", "Password may be known to others", "--password", "quiet-lantern-harbour-9"]
+    )
+    assert result.exit_code == 0, result.output
+    assert held.get("/workspace/").status_code == 302

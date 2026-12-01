@@ -20,6 +20,7 @@ from app.services.security import (
     load_mfa_secret,
     mfa_required_for,
     new_mfa_secret,
+    new_session_token,
     password_problems,
     provisioning_uri,
     reset_session_keep_locale,
@@ -40,8 +41,11 @@ def _home_for(user) -> str:
 
 def _complete_login(user: User) -> None:
     user.register_successful_login()
+    if not user.session_token:
+        user.session_token = new_session_token()
     session.permanent = True
     login_user(user)
+    session["auth_token"] = user.session_token
     session.pop("pre_mfa_user_id", None)
     session.pop("pre_mfa_next", None)
     session.pop("mfa_attempts", None)
@@ -229,6 +233,9 @@ def change_password():
             add_errors(form.password, problems)
             return render_template("auth/password.html", form=form)
         current_user.set_password(form.password.data or "")
+        # Sign out every other session; this one continues with the new token.
+        current_user.session_token = new_session_token()
+        session["auth_token"] = current_user.session_token
         current_user.must_change_password = False
         audit.record("auth.password_changed", actor=current_user, target_type="user", target_id=current_user.id)
         db.session.commit()
