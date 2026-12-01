@@ -15,7 +15,6 @@ from app.routes.workspace import any_permission, staff_required, workspace_bp
 from app.services import access
 from app.services import support as svc
 
-
 SUPERVISED_KEY = "supervised_conversations"
 MIN_REASON = 15  # same as ReasonForm
 

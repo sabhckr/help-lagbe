@@ -56,12 +56,10 @@ def _writers(pub: Publication) -> set[int]:
     """
     from app.models.audit import AuditEvent
 
-    editors = (
-        AuditEvent.query.with_entities(AuditEvent.actor_id)
-        .filter_by(event_type="publication.edited", target_type="publication", target_id=pub.id)
-        .all()
-    )
-    return {pub.drafted_by_id, *(row[0] for row in editors if row[0] is not None)}
+    writers: set[int] = {pub.drafted_by_id}
+    edits = AuditEvent.query.filter_by(event_type="publication.edited", target_type="publication", target_id=pub.id).all()
+    writers.update(event.actor_id for event in edits if event.actor_id is not None)
+    return writers
 
 
 def _slugify(text: str) -> str:

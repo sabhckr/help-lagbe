@@ -1,5 +1,5 @@
-import pytest
 import pyotp
+import pytest
 
 from app import db
 from app.models import AuditEvent, User
@@ -185,7 +185,6 @@ def test_scheme_without_host_is_not_a_safe_redirect(client):
     assert r.status_code == 302 and "evil.example" not in r.headers["Location"]
     # Paths on this site still work.
     assert client.get("/lang/en", query_string={"next": "/stories"}).headers["Location"] == "/stories"
-
 
 
 @pytest.fixture
