@@ -152,3 +152,23 @@ def test_signed_in_people_can_sign_out_from_any_page(client):
     login(client, "reporter")
     page = client.get("/").data
     assert b'href="/my-reports"' in page and b'action="/auth/logout"' in page
+
+
+def test_password_alone_cannot_re_enrol_over_existing_mfa(client):
+    """Regression: a pre-MFA session used /auth/mfa/setup to replace an enrolled authenticator and sign in."""
+    from app.services.security import load_mfa_secret
+    from tests.conftest import TOTP_SECRET
+
+    user = user_by_role("legal")
+    enrol_mfa(user)
+    r = client.post("/auth/login", data={"email": user.email, "password": DEMO_PASSWORD})
+    assert r.headers["Location"].endswith("/auth/mfa/verify")
+    r = client.get("/auth/mfa/setup")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/auth/mfa/verify")
+    attacker_secret = pyotp.random_base32()
+    with client.session_transaction() as sess:
+        sess["mfa_setup_secret"] = attacker_secret
+    r = client.post("/auth/mfa/setup", data={"code": pyotp.TOTP(attacker_secret).now()})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/auth/mfa/verify")
+    assert client.get("/workspace/").status_code == 302
+    assert load_mfa_secret(user_by_role("legal")) == TOTP_SECRET

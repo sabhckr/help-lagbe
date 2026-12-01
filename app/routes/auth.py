@@ -117,6 +117,9 @@ def mfa_setup():
             return redirect(_home_for(user))
     else:
         user = _pre_mfa_user()
+        if user.mfa_enabled:
+            # Someone who has only the password must prove the existing second factor, not replace it.
+            return redirect(url_for("auth.mfa_verify"))
     secret = session.get("mfa_setup_secret")
     if not secret:
         secret = new_mfa_secret()
