@@ -72,6 +72,11 @@ def is_safe_url(target: str | None) -> bool:
         return False
     if target.startswith("//") or "\\" in target:
         return False
+    parts = urlparse(target)
+    if parts.scheme and not parts.netloc:
+        # "http:/evil.example" joins onto this host, but Werkzeug sends it as "http:///evil.example",
+        # which browsers follow to evil.example.
+        return False
     ref = urlparse(request.host_url)
     test = urlparse(urljoin(request.host_url, target))
     return test.scheme in ("http", "https") and ref.netloc == test.netloc

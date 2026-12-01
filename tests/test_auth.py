@@ -172,3 +172,15 @@ def test_password_alone_cannot_re_enrol_over_existing_mfa(client):
     assert r.status_code == 302 and r.headers["Location"].endswith("/auth/mfa/verify")
     assert client.get("/workspace/").status_code == 302
     assert load_mfa_secret(user_by_role("legal")) == TOTP_SECRET
+
+
+def test_scheme_without_host_is_not_a_safe_redirect(client):
+    """Regression: "http:/evil.example" passed the same-host check, then left as "http:///evil.example"."""
+    for target in ("http:/evil.example/phish", "https:/evil.example/phish", "http:evil.example", "HTTP:/evil.example"):
+        r = client.get("/lang/bn", query_string={"next": target})
+        assert r.status_code == 302 and "evil.example" not in r.headers["Location"], target
+    user = user_by_role("reporter")
+    r = client.post("/auth/login", query_string={"next": "http:/evil.example/phish"}, data={"email": user.email, "password": DEMO_PASSWORD})
+    assert r.status_code == 302 and "evil.example" not in r.headers["Location"]
+    # Paths on this site still work.
+    assert client.get("/lang/en", query_string={"next": "/stories"}).headers["Location"] == "/stories"
