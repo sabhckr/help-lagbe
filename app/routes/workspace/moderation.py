@@ -126,6 +126,18 @@ def appeal_decide(appeal_id: int):
     return redirect(url_for("workspace.moderation"))
 
 
+def _request_types_for(user) -> list[str] | None:
+    """Request types this user handles; None means every type (moderators)."""
+    if user.can(P.MOD_QUEUE):
+        return None
+    allowed = []
+    if user.can(P.PUB_CORRECT):
+        allowed += ["correction", "right_of_reply", "removal"]
+    if user.can(P.CASE_APPEAL_HANDLE):
+        allowed += ["appeal", "complaint"]
+    return allowed
+
+
 @workspace_bp.route("/requests")
 @any_permission(P.MOD_QUEUE, P.PUB_CORRECT, P.CASE_APPEAL_HANDLE)
 def requests_queue():
@@ -133,12 +145,8 @@ def requests_queue():
     q = PublicRequest.query
     if status in ("open", "in_review", "upheld", "rejected", "closed"):
         q = q.filter_by(status=status)
-    if not current_user.can(P.MOD_QUEUE):
-        allowed = []
-        if current_user.can(P.PUB_CORRECT):
-            allowed += ["correction", "right_of_reply", "removal"]
-        if current_user.can(P.CASE_APPEAL_HANDLE):
-            allowed += ["appeal", "complaint"]
+    allowed = _request_types_for(current_user)
+    if allowed is not None:
         q = q.filter(PublicRequest.request_type.in_(allowed))
     items = q.order_by(PublicRequest.created_at.desc()).limit(200).all()
     return render_template("workspace/moderation/requests.html", items=items, status=status, form=RequestDecisionForm())
@@ -150,6 +158,9 @@ def request_detail(request_id: int):
     item = db.session.get(PublicRequest, request_id)
     if item is None:
         abort(404)
+    allowed = _request_types_for(current_user)
+    if allowed is not None and item.request_type not in allowed:
+        abort(403)
     form = RequestDecisionForm()
     if form.validate_on_submit():
         item.status = form.status.data

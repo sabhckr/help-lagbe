@@ -94,3 +94,28 @@ def test_flag_hold_and_appeal_by_different_moderator(client):
     client.post("/auth/mfa/verify", data={"code": pyotp.TOTP(TOTP_SECRET).now()})
     r = client.post(f"/workspace/moderation/appeals/{appeal.id}", data={"decision": "upheld", "notes": "Originals verified; hold lifted."})
     assert appeal.status == "upheld" and Case.query.get(case.id).moderation_hold is False
+
+
+def test_request_detail_is_limited_to_the_types_a_role_handles(client):
+    """Regression: the list hid complaints from editorial, but the detail page showed, revealed and decided them."""
+    client.post(
+        "/requests/new",
+        data={
+            "request_type": "complaint",
+            "message": "A complaint about how my case was handled by the team, long enough.",
+            "contact": "complainant@example.org",
+        },
+    )
+    req = PublicRequest.query.one()
+    login(client, "editorial")
+    assert client.get(f"/workspace/requests/{req.id}").status_code == 403
+    r = client.get(f"/workspace/requests/{req.id}?reveal=1")
+    assert r.status_code == 403 and b"complainant@example.org" not in r.data
+    r = client.post(f"/workspace/requests/{req.id}", data={"status": "closed", "resolution": "Closed by the wrong team."})
+    assert r.status_code == 403 and PublicRequest.query.one().status == "open"
+    from app.models import AuditEvent
+
+    assert AuditEvent.query.filter_by(event_type="request.contact_revealed").count() == 0
+    client.post("/auth/logout")
+    login(client, "legal")  # legal handles appeals and complaints
+    assert client.get(f"/workspace/requests/{req.id}").status_code == 200
