@@ -46,6 +46,24 @@ class PublicationError(ValueError):
     pass
 
 
+LEGAL_REVIEW_KINDS = ("story", "investigation")
+
+
+def _writers(pub: Publication) -> set[int]:
+    """The drafter and everyone who has edited the text since. None of them may review it.
+
+    Edits are read from the append-only audit trail, which update_draft() writes in the same commit.
+    """
+    from app.models.audit import AuditEvent
+
+    editors = (
+        AuditEvent.query.with_entities(AuditEvent.actor_id)
+        .filter_by(event_type="publication.edited", target_type="publication", target_id=pub.id)
+        .all()
+    )
+    return {pub.drafted_by_id, *(row[0] for row in editors if row[0] is not None)}
+
+
 def _slugify(text: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:50] or "story"
     return f"{base}-{secrets.token_hex(3)}"
@@ -74,7 +92,7 @@ def create_draft(user, data: dict[str, Any], *, case: Case | None = None) -> Pub
         body_redacted_bn=(data.get("body_bn") or "").strip() or None,
         drafted_by_id=user.id,
         stage=STAGE_DRAFT,
-        legal_review_required=(kind in ("story", "investigation")),
+        legal_review_required=(kind in LEGAL_REVIEW_KINDS),
     )
     db.session.add(pub)
     db.session.flush()
@@ -99,7 +117,8 @@ def update_draft(pub: Publication, user, data: dict[str, Any]) -> None:
     pub.body_redacted_bn = (data.get("body_bn") or "").strip() or None
     if data.get("label") in PUBLICATION_LABELS:
         pub.label = data["label"]
-    pub.legal_review_required = bool(data.get("legal_review_required", pub.legal_review_required))
+    # Stories and investigations always need legal review, as when they are created; an edit cannot drop it.
+    pub.legal_review_required = pub.kind in LEGAL_REVIEW_KINDS or bool(data.get("legal_review_required", pub.legal_review_required))
     # Any edit after a gate invalidates redaction + editorial + legal sign-off.
     pub.redaction_done = False
     pub.editorial_approved = False
@@ -159,7 +178,7 @@ def source_review(pub: Publication, user, decision: str, notes: str, *, conflict
         raise PublicationError("publication.error_stage")
     if not user.can(P.PUB_SOURCE_REVIEW):
         raise PublicationError("publication.error_permission")
-    if user.id == pub.drafted_by_id:
+    if user.id in _writers(pub):
         raise PublicationError("publication.error_two_person")
     if decision == "approve":
         if not conflict_checked:
@@ -202,7 +221,7 @@ def editorial_review(pub: Publication, user, decision: str, notes: str) -> None:
         raise PublicationError("publication.error_stage")
     if not user.can(P.PUB_EDITORIAL_APPROVE):
         raise PublicationError("publication.error_permission")
-    if user.id == pub.drafted_by_id:
+    if user.id in _writers(pub):
         raise PublicationError("publication.error_two_person")
     if decision == "approve":
         pub.editorial_approved = True

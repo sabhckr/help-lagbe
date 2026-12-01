@@ -178,3 +178,34 @@ def test_http_pipeline_permissions(client):
     assert client.get(f"/workspace/publications/{pub.id}").status_code == 200
     r = client.post(f"/workspace/publications/{pub.id}/publish", data={})
     assert r.status_code == 302 and Publication.query.get(pub.id).stage == "redaction"
+
+
+def test_editor_who_rewrote_a_piece_cannot_approve_it_or_drop_legal_review(app):
+    """Regression: a second editor could rewrite a piece past source review, untick legal review,
+    and then pass redaction, approve and publish it alone, because only the original drafter was barred."""
+    from app.models import User
+
+    case = case_by_text("speed money")
+    pub = Publication.query.filter_by(case_id=case.id).one()  # seeded at redaction, drafted by editor
+    editor = user_by_role("editorial")
+    editor2 = User.query.filter_by(email="editor2@helplagbe.local").one()
+    assert pub.drafted_by_id == editor.id and pub.kind == "story"
+    pub_svc.update_draft(
+        pub, editor2, {"headline": "A different headline entirely", "body": CLEAN + " New claims.", "legal_review_required": False}
+    )
+    assert pub.legal_review_required is True
+    pub_svc.redaction_check(pub, editor2, ALL_OK, "Checked every item carefully.")
+    with pytest.raises(PublicationError):
+        pub_svc.editorial_review(pub, editor2, "approve", "Approving my own rewrite.")
+    with pytest.raises(PublicationError):
+        pub_svc.editorial_review(pub, editor, "approve", "Approving my own original draft.")
+    assert pub.stage == "editorial_review" and not pub.editorial_approved
+    # A third editor who wrote none of it can approve; legal review still follows.
+    editor3 = User(email="editor3@helplagbe.local", name="Third Editor", role="editorial")
+    editor3.set_password("demo-password-2026")
+    from app import db
+
+    db.session.add(editor3)
+    db.session.commit()
+    pub_svc.editorial_review(pub, editor3, "approve", "Independent check of the rewritten text.")
+    assert pub.stage == "legal_review"
