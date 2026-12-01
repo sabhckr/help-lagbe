@@ -89,3 +89,21 @@ def test_status_script_needs_a_url_and_never_echoes_it():
         [sys.executable, str(ROOT / "scripts/db_status.py")], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"}, cwd=ROOT
     )
     assert result.returncode == 2 and "DATABASE_URL is not set" in result.stdout
+
+
+def test_production_refuses_the_secret_key_from_env_example(monkeypatch):
+    """Regression: the .env.example value is 32 characters long and was not in the placeholder list,
+    so a production start with it copied over passed validation."""
+    from config import ProductionConfig
+
+    example = dict(
+        line.split("=", 1) for line in (ROOT / ".env.example").read_text().splitlines() if "=" in line and not line.startswith("#")
+    )
+    monkeypatch.setattr(ProductionConfig, "IDENTITY_ENCRYPTION_KEY", "u0kG8s7Q4N4x5cQ1yq1vF1n0q3M5s7f9r2t4y6u8i0o=")
+    monkeypatch.setattr(ProductionConfig, "SQLALCHEMY_DATABASE_URI", "postgresql+psycopg://u@db.example.com/app")
+    monkeypatch.setattr(ProductionConfig, "RATELIMIT_STORAGE_URI", "redis://localhost:6379/1")
+    monkeypatch.setattr(ProductionConfig, "SECRET_KEY", example["SECRET_KEY"])
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        ProductionConfig.validate()
+    monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "k3Jq9vX2mP7rT5wY8zB4nC6dF1gH0sLa")
+    ProductionConfig.validate()

@@ -14,7 +14,7 @@ from typing import Any
 BASE_DIR = Path(__file__).resolve().parent
 INSTANCE_DIR = BASE_DIR / "instance"
 
-_PLACEHOLDER_SECRETS = {"", "dev-secret-change-in-prod", "change-me", "changeme", "secret"}
+_PLACEHOLDER_SECRETS = {"", "dev-secret-change-in-prod", "change-me", "changeme", "secret", "change-me-to-a-long-random-value"}
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -188,7 +188,7 @@ class ProductionConfig(BaseConfig):
     @classmethod
     def validate(cls) -> None:
         problems = []
-        if cls.SECRET_KEY in _PLACEHOLDER_SECRETS or len(cls.SECRET_KEY) < 32:
+        if cls.SECRET_KEY in _PLACEHOLDER_SECRETS or "change-me" in cls.SECRET_KEY.lower() or len(cls.SECRET_KEY) < 32:
             problems.append("SECRET_KEY must be set to a random value of at least 32 characters.")
         if not cls.IDENTITY_ENCRYPTION_KEY:
             problems.append("IDENTITY_ENCRYPTION_KEY must be set (Fernet key).")
