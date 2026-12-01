@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user
 
 from app import permissions as P
@@ -16,11 +16,25 @@ from app.services import access
 from app.services import support as svc
 
 
+SUPERVISED_KEY = "supervised_conversations"
+MIN_REASON = 15  # same as ReasonForm
+
+
 def _conv(reference: str) -> SupportConversation:
     conv = SupportConversation.query.filter_by(reference=reference.upper()).first()
     if conv is None:
         abort(404)
     return conv
+
+
+def _supervising(conv: SupportConversation) -> bool:
+    """A supervisor reading a conversation they are not part of, which needs a logged reason."""
+    return (
+        current_user.can(P.SUPPORT_SUPERVISE)
+        and conv.agent_id != current_user.id
+        and conv.escalated_to_id != current_user.id
+        and conv.status != "waiting"
+    )
 
 
 @workspace_bp.route("/support")
@@ -71,15 +85,11 @@ def support_conversation(reference: str):
     conv = _conv(reference)
     if not svc.agent_can_read(conv, current_user):
         abort(403)
-    supervising = (
-        current_user.can(P.SUPPORT_SUPERVISE)
-        and conv.agent_id != current_user.id
-        and conv.escalated_to_id != current_user.id
-        and conv.status != "waiting"
-    )
-    if supervising and request.args.get("reason"):
-        svc.supervisor_read(conv, current_user, request.args["reason"][:500])
-    elif supervising:
+    reason = (request.args.get("reason") or "").strip()
+    if _supervising(conv) and len(reason) >= MIN_REASON:
+        svc.supervisor_read(conv, current_user, reason[:500])
+        session[SUPERVISED_KEY] = [*session.get(SUPERVISED_KEY, []), conv.reference][-50:]
+    elif _supervising(conv):
         return render_template("workspace/support/supervisor_reason.html", conv=conv, form=ReasonForm())
     linkable = (
         access.queue_query(current_user).filter(Case.status.notin_(("closed", "resolved"))).order_by(Case.created_at.desc()).limit(50).all()
@@ -112,6 +122,8 @@ def support_messages(reference: str):
     conv = _conv(reference)
     if not svc.agent_can_read(conv, current_user):
         abort(403)
+    if _supervising(conv) and conv.reference not in session.get(SUPERVISED_KEY, []):
+        abort(403)  # the reason page comes first, so the read is logged
     after = request.args.get("after", type=int) or 0
     svc.heartbeat(current_user)
     items = [

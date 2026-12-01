@@ -131,3 +131,25 @@ def test_abandoned_conversations_expire(app):
     conv.last_visitor_seen_at = utcnow() - timedelta(minutes=45)
     db.session.commit()
     assert svc.expire_abandoned() == 1 and conv.status == "closed" and conv.closed_by == "system"
+
+
+def test_supervisor_cannot_skip_the_logged_reason_through_the_messages_feed(client):
+    """Regression: the JSON feed returned a conversation to a supervisor with no reason and no audit event,
+    and the page accepted a one-letter reason in the query string."""
+    agent = user_by_role("support")
+    svc.set_presence(agent, "available")
+    conv, _ = svc.start_conversation(language="en", topic="other", safety_flag=False)
+    svc.accept(conv, agent)
+    svc.agent_message(conv, agent, "Private disclosure text")
+    login(client, "supervisor")
+    feed = f"/workspace/support/conversations/{conv.reference}/messages"
+    r = client.get(feed)
+    assert r.status_code == 403 and b"Private disclosure text" not in r.data
+    r = client.get(f"/workspace/support/conversations/{conv.reference}?reason=x")
+    assert b"Private disclosure text" not in r.data
+    assert AuditEvent.query.filter_by(event_type="support.supervisor_read").count() == 0
+    r = client.get(f"/workspace/support/conversations/{conv.reference}?reason=Safeguarding review of a long-running chat")
+    assert b"Private disclosure text" in r.data
+    assert AuditEvent.query.filter_by(event_type="support.supervisor_read").count() == 1
+    r = client.get(feed)  # the page polls this feed once the reason is logged
+    assert r.status_code == 200 and b"Private disclosure text" in r.data
