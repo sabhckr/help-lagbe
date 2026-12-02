@@ -1,7 +1,7 @@
 # Help Lagbe? — Repository audit (22 October 2026)
 
-Scope: the repository as received at commit `c89e428` ("Add dashboard, admin templates, and tests"),
-six commits made on 22 October 2026 by a previous AI pass. Facts below were established by reading
+Scope: the repository as received at commit `b120708` ("Add dashboard, admin templates, and tests"),
+six commits made on 22 October 2026. Facts below were established by reading
 every file (771 lines in total) and by booting the app and running the tests in a fresh virtualenv.
 
 ## 1. What the repository was

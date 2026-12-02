@@ -1,6 +1,6 @@
 # Deploying Help Lagbe? (checked 23 October 2026)
 
-**Status: production is at `c3cee4c88fb2` (migrated 23 October, [PRODUCTION-MIGRATION.md](PRODUCTION-MIGRATION.md)) and runs `dc4a8f0`. The stories redesign needs `f92c92f789d8` first.** Deploying it before that migration would break the home page, which lists published stories from a table production does not have yet. The SQL and the rehearsal are in the second part of PRODUCTION-MIGRATION.md.
+**Status: production is at `c3cee4c88fb2` (migrated 23 October, [PRODUCTION-MIGRATION.md](PRODUCTION-MIGRATION.md)) and runs `2fbec73`. The stories redesign needs `f92c92f789d8` first.** Deploying it before that migration would break the home page, which lists published stories from a table production does not have yet. The SQL and the rehearsal are in the second part of PRODUCTION-MIGRATION.md.
 
 ## 1. Facts
 
@@ -8,17 +8,17 @@
 |---|---|
 | Production `DATABASE_URL` starts with `postgresql`. | Confirmed by the owner from the Vercel dashboard, 23 October. |
 | Production's database is Neon project "Help Lagbe", branch `production`, database `neondb`. It was at revision `38dfa181b5f7` with every table empty, and was migrated to `c3cee4c88fb2` on 23 October. | Queries in the Neon SQL editor, 23 October, on the branch the owner named. A snapshot was taken first. |
-| The live site runs commit `dc4a8f0`. Every push to `main` deploys. | Pushed and smoke-tested on 23 October. Before that, Vercel's GitHub commit statuses showed "Deployment has completed" for `35a07e6` and each push before it, except `b299e3c`, which failed. |
+| The live site runs commit `2fbec73`. Every push to `main` deploys. | Pushed and smoke-tested on 23 October. Before that, Vercel's GitHub commit statuses showed "Deployment has completed" for `7dcecdc` and each push before it, except `cb69792`, which failed. |
 | The live site is served by Vercel and runs the app's production profile. | `server: Vercel`, `x-vercel-id`, and the production-only HSTS header. |
 | The live database holds no development seed data. | The live home page shows nothing published. |
-| Vercel builds from `api/index.py` (the entry point), `vercel.json` (functions pinned to region `sin1`, next to the Neon database in Singapore), `.python-version` (3.12) and the `[project]` dependency list in `pyproject.toml`. That list must match `requirements.txt`, and a test checks this. | Commits `b299e3c`–`35a07e6`. |
-| Templates live in `app/templates/site`, not `public`. | Vercel leaves directories named `public` out of the function bundle (commit `35a07e6`). A test keeps any `app/**/public` directory from coming back. |
+| Vercel builds from `api/index.py` (the entry point), `vercel.json` (functions pinned to region `sin1`, next to the Neon database in Singapore), `.python-version` (3.12) and the `[project]` dependency list in `pyproject.toml`. That list must match `requirements.txt`, and a test checks this. | Commits `cb69792`–`7dcecdc`. |
+| Templates live in `app/templates/site`, not `public`. | Vercel leaves directories named `public` out of the function bundle (commit `7dcecdc`). A test keeps any `app/**/public` directory from coming back. |
 | Vercel Functions accept at most 4.5 MB per request and per response. | [Vercel Functions limits](https://vercel.com/docs/functions/limitations). |
 | Production never migrates by itself. | `create_app` migrates only in development, and only against a local database. |
 | All five migrations upgrade, downgrade and re-upgrade, and match the models. `f92c92f789d8` refuses to downgrade once a story exists. | Run on SQLite and on local PostgreSQL 17, including with `postgres://` and `postgresql://` URLs. |
 | The full test suite passes on SQLite and PostgreSQL. | 182 tests, 23 October. |
 
-An earlier version of this document inferred that production used SQLite, because commit `9322729` installs no PostgreSQL driver. That inference was wrong: commit `b299e3c` added `psycopg` 3 for the live build. The code rewrites any `postgres://`, `postgresql://` or `postgresql+psycopg2://` URL to use that driver.
+An earlier version of this document inferred that production used SQLite, because commit `2467cc3` installs no PostgreSQL driver. That inference was wrong: commit `cb69792` added `psycopg` 3 for the live build. The code rewrites any `postgres://`, `postgresql://` or `postgresql+psycopg2://` URL to use that driver.
 
 ## 2. Still unverified
 

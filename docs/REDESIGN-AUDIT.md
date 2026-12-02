@@ -1,12 +1,12 @@
 # Help Lagbe? — redesign audit (23 October 2026)
 
-Scope: the live site at https://help-lagbe-eight.vercel.app/ (read-only checks), the repository at commit `9322729`, and the code paths for reporting, tracking, support, publication and staff tools. Measurements were taken from the live pages (word counts, form fields) on 23 October 2026.
+Scope: the live site at https://help-lagbe-eight.vercel.app/ (read-only checks), the repository at commit `2467cc3`, and the code paths for reporting, tracking, support, publication and staff tools. Measurements were taken from the live pages (word counts, form fields) on 23 October 2026.
 
 ## 1. Deployment finding (read first)
 
-> **Correction, 23 October 2026.** The live site was not running `9322729`. Five later commits on `origin/main` (`b299e3c`–`35a07e6`) set the app up for Vercel, and `35a07e6` is the live build. It serves the same static files, which is why the asset comparison below pointed at the wrong commit. [DEPLOYMENT.md](DEPLOYMENT.md) has the corrected facts.
+> **Correction, 23 October 2026.** The live site was not running `2467cc3`. Five later commits on `origin/main` (`cb69792`–`7dcecdc`) set the app up for Vercel, and `7dcecdc` is the live build. It serves the same static files, which is why the asset comparison below pointed at the wrong commit. [DEPLOYMENT.md](DEPLOYMENT.md) has the corrected facts.
 
-Pushing `main` (commit `9322729`) also deployed it to the live Vercel site. The live site now serves this build. Read-only checks show:
+Pushing `main` (commit `2467cc3`) also deployed it to the live Vercel site. The live site now serves this build. Read-only checks show:
 
 - Production configuration is active (HSTS header present, no debugger output on errors).
 - `/healthz` returns `ok`. Demo seeding only runs in development, so the demo staff accounts should not exist on the live site. This was not tested by logging in.
@@ -143,9 +143,9 @@ Old addresses redirect permanently to their new pages.
 - The Bangla text was written by the assistant and has not been reviewed by a native editor.
 - The 999 and 109 sources are news and directory pages, not government pages. 1098 is not shown because no reliable source confirmed it.
 
-## 8. Pre-deployment audit of 1e55dfe (23 October 2026, second pass)
+## 8. Pre-deployment audit of 3063e53 (23 October 2026, second pass)
 
-Defects found in `1e55dfe` and fixed in the next commit, each with a regression test:
+Defects found in `3063e53` and fixed in the next commit, each with a regression test:
 
 | Severity | Defect | Fix |
 |---|---|---|

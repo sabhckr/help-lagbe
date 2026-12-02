@@ -6,7 +6,7 @@ Status: **a working, tested prototype of the new architecture. Not ready for pub
 
 ## 1. The original repository
 
-Commit `c89e428` held a 771-line Flask prototype (6 commits, written by a previous AI pass). It had two passing smoke tests, no migrations, CSRF protection, authorization on case data, or MFA, and a single-click editorial publish. Full findings with evidence are in [AUDIT.md](AUDIT.md). The most serious were:
+Commit `b120708` held a 771-line Flask prototype (6 commits). It had two passing smoke tests, no migrations, CSRF protection, authorization on case data, or MFA, and a single-click editorial publish. Full findings with evidence are in [AUDIT.md](AUDIT.md). The most serious were:
 
 - Any staff role could open and change any case (confirmed by a live request).
 - An open redirect on login (confirmed).
@@ -137,7 +137,3 @@ Browser checks and the render sweep are described in section 3.
 - The redaction scanner is heuristic. It catches obvious identifiers and nothing else; an editor remains responsible for every published word.
 - A legitimately assigned worker can still read what they are assigned. Supervision and audit review are organisational controls the platform cannot replace.
 - Without outbound notifications, reporters must return to the tracking page to see updates. Some will not return.
-
-## 9. Git state
-
-The work is **uncommitted** on the `main` branch of the local repository, because no commit was requested. `git status` lists the new and changed files. `.claude/launch.json` is a local preview configuration and can be left out of the commit.
